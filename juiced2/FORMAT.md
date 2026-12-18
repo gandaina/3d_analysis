@@ -30,9 +30,8 @@ Node = name[32], 4x4 matrix @0x20 (translation in the 4th column), flags @0x60, 
 data @0x84 and the data, u32 child count, children.
 
 ## .pmd and .ddt
-`.pmd` = text lines `{type} name = value` after "Material Program". `.ddt` = 0x44-byte header (FourCC, width, height...)
-then DXT1 / DXT3 / DXT5 / ATI2 mips. Sheets of the `wheel` effect (rims, exhausts) are DXT3 but not colours: they hold
-one grey value split over the channels; red alone is the grey.
+`.pmd` = text lines `{type} name = value` after "Material Program". `.ddt` = 0x2C-byte header
+(FourCC, width, height, mip count, seven more words) then DXT1 / DXT3 / DXT5 / ATI2 mips down to 1x1.
 
 ## Compiled scripts
 02020202, u32 offset of the types, u32 offset of the values, string pool; one type character per value (s, f, i, newline),

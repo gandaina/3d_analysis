@@ -27,7 +27,7 @@ sealed class J2Car : ICar
     readonly J2Node stock; readonly J2Node? tune; readonly string prefix;
     readonly List<CarOption> options = new(); readonly List<Action<int>> setters = new();
     readonly Dictionary<string, CarPiece?> chosen = new(StringComparer.OrdinalIgnoreCase);
-    WideKit? wide; CatalogueItem? wheel; Vector3 paint, rimColour = Vector3.One; readonly List<string> notes = new();
+    bool lit; WideKit? wide; CatalogueItem? wheel; Vector3 paint, rimColour = Vector3.One; readonly List<string> notes = new();
     readonly Dictionary<string, SceneMaterial> materials = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, SceneTexture?> textures = new(StringComparer.OrdinalIgnoreCase);
     Scene? scene; List<TextureEntry>? list;
@@ -62,6 +62,7 @@ sealed class J2Car : ICar
         if (game.WheelColours.Count > 0)
             Add("Wheel colour", game.WheelColours.Select((c, i) => new OptionValue($"{i + 1}. ({B(c.X)}, {B(c.Y)}, {B(c.Z)})", Color.FromArgb(B(c.X), B(c.Y), B(c.Z)))).Prepend(new("as made")), 0,
                 i => { rimColour = i == 0 ? Vector3.One : game.WheelColours[i - 1]; materials.Clear(); });
+        Add("Lamps", new OptionValue[] { new("off"), new("lit") }, 0, i => lit = i == 1);
         foreach (var p in def.Custom) if (!Exists(p.Piece)) notes.Add($"{p.Slot} {p.Piece}: listed by the game, no mesh in its archives");
     }
 
@@ -135,7 +136,7 @@ sealed class J2Car : ICar
             if (key is "WHEEL_FL" or "WHEEL_FR" or "WHEEL_RL" or "WHEEL_RR") Wheel(key, world);
             else if (MeshOf(n) is { } m && files.Mesh(m) is { } mesh)
                 // _DEAD = broken lamps, LIGHTSON / BRKLIGHT = glow sheets the game shows only when lit
-                Part(inside ? interior : body, m, key, mesh, world, key.Contains("_DEAD") || key.Contains("LIGHTSON") || key.Contains("BRKLIGHT"));
+                Part(inside ? interior : body, m, key, mesh, world, key.Contains("_DEAD") || !lit && (key.Contains("LIGHTSON") || key.Contains("BRKLIGHT")));
             foreach (var c in n.Children) Walk(c, world, inside);
         }
         void Wheel(string key, Matrix4x4 world)
@@ -216,13 +217,6 @@ sealed class J2Car : ICar
         return textures[key] = t;
     }
 
-    SceneTexture? Grey(string name)
-    {
-        if (textures.TryGetValue(name + "|grey", out var t)) return t;
-        if (files.Texture(name) is { Format: "DXT3" } s) t = new SceneTexture { Name = name.ToLowerInvariant() + "_grey", Width = s.Width, Height = s.Height, Rgba = s.DecodePackedGrey() };
-        return textures[name + "|grey"] = t;
-    }
-
     /// <summary>.pmd -> preview material, by the game's effect name. The colour1/colour2 in the files of the "car" effects are
     /// place-holders (the game sets the paint at run time): those take the paint picked.</summary>
     SceneMaterial Material(string name)
@@ -241,8 +235,6 @@ sealed class J2Car : ICar
               : new() { Name = name, BaseColor = V(paint), Roughness = 0.2f, Note = note + " (paint)" };
         else if (fx == "carglass")
             m = new() { Name = name, BaseColor = V(new(0.02f), up.Contains("DRK") ? 0.85f : 0.45f), Alpha = AlphaMode.Blend, Roughness = 0.08f, Note = note };
-        else if (fx == "wheel" && baseTex != null && Grey(baseTex) is { } grey)
-            m = new() { Name = name, Texture = grey, BaseColor = V(up.StartsWith("WHEEL") ? rimColour : Vector3.One), Metallic = 0.5f, Roughness = 0.3f, Note = note + " (packed grey)" };
         else if (fx == "xray")
             m = new() { Name = name, BaseColor = V(new(0.45f, 0.65f, 0.85f)), Roughness = 0.4f, Note = note };
         else if (fx == "tyre")
@@ -258,6 +250,7 @@ sealed class J2Car : ICar
                 var t = baseTex == null ? null : Texture(baseTex, flat || clear ? null : opacity);
                 bool glow = fx == "luminous" && !flat, chrome = reflect >= 0.9f;
                 var c = t != null ? (chrome && baseTex!.StartsWith("BLACK", StringComparison.OrdinalIgnoreCase) ? new Vector3(0.8f) : Vector3.One) : p?.Color("colour1") ?? new(up == "PLASTIC" ? 0.06f : 0.4f);
+                if (fx == "wheel" && up.StartsWith("WHEEL")) c *= rimColour;
                 m = new()
                 {
                     Name = name, Texture = chrome && c != Vector3.One ? null : t, BaseColor = V(c), Alpha = glow ? AlphaMode.Additive : t is { HasAlpha: true } ? AlphaMode.Cutout : AlphaMode.Opaque,

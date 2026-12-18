@@ -168,7 +168,7 @@ public sealed class J2Material
     }
 }
 
-/// <summary>.ddt texture: 0x44-byte header (FourCC, width, height, mip count...) + DXT1/3/5 or ATI2 (BC5 normal map) mip chain.</summary>
+/// <summary>.ddt texture: 0x2C-byte header (FourCC, width, height, mip count...) + DXT1/3/5 or ATI2 (BC5 normal map) mip chain.</summary>
 public sealed class J2Texture
 {
     public required string Format { get; init; }
@@ -184,21 +184,12 @@ public sealed class J2Texture
         return new J2Texture { Format = f, Width = w, Height = h, Data = b };
     }
 
-    /// <summary>Rim and exhaust sheets (DXT3 under the "wheel" effect) are not colours: one high-precision grey is split over the
-    /// channels (R = the value, G and B = its finer bits) and the game puts it together at load time. R alone is the grey.</summary>
-    public byte[] DecodePackedGrey()
-    {
-        var px = Decode();
-        for (int i = 0; i < px.Length; i += 4) { px[i + 1] = px[i + 2] = px[i]; px[i + 3] = 255; }
-        return px;
-    }
-
     /// <summary>RGBA8 of the largest mip, top row first.</summary>
     public byte[] Decode()
     {
         var px = new byte[Width * Height * 4];
-        if (Format == "ATI2") { Dxt.DecodeNormal(Data.AsSpan(0x44), Width, Height, px); return px; }
-        Dxt.Decode(Format switch { "DXT1" => 0x86, "DXT3" => 0x87, _ => 0x88 }, Data.AsSpan(0x44), Width, Height, px);
+        if (Format == "ATI2") { Dxt.DecodeNormal(Data.AsSpan(0x2C), Width, Height, px); return px; }
+        Dxt.Decode(Format switch { "DXT1" => 0x86, "DXT3" => 0x87, _ => 0x88 }, Data.AsSpan(0x2C), Width, Height, px);
         return px;
     }
 }
