@@ -81,6 +81,17 @@ public sealed class GameData : IDisposable
         Wheels = ReadWheels();
     }
 
+    /// <summary>physics\X.txt: the tyre sizes of the front and rear wheels.</summary>
+    public (TyreSize? front, TyreSize? rear) Tyres(string car)
+    {
+        TyreSize? front = null, rear = null; bool back = false;
+        if (Scripts.Read(@"physics\" + car + ".txt") is { } b)
+            foreach (var l in J2Script.Parse(b))
+                if (l.Length > 1 && l[0] is "Location") back = l[1] is "REAR";
+                else if (l.Length > 1 && l[0] is "TyreCode" && l[1] is string s) { if (back) rear = TyreSize.Parse(s); else front = TyreSize.Parse(s); }
+        return (front ?? rear, rear ?? front);
+    }
+
     public string Archive(string car) => Path.Combine(Root, "cars", car.ToLowerInvariant());
 
     /// <summary>The aftermarket list: the compiled script with "WHEEL mesh maker model" lines (found by content: hash 0D62E011).</summary>
@@ -110,6 +121,7 @@ public sealed class CarFiles : IDisposable
     byte[]? Read(string p) => own.Read(p) ?? shared.Read(p);
     public bool HasMesh(string n) => own.Contains(@"mesh\" + n + ".d9m") || shared.Contains(@"mesh\" + n + ".d9m");
     public J2Node? Hierarchy(string n) => Read(@"models\" + n + ".boh") is { } b ? J2Node.Parse(b) : null;
+    public TyreProfile? Profile => (own.Read(TyreProfile.Hash) ?? shared.Read(TyreProfile.Hash)) is { } b ? TyreProfile.Parse(b) : null;
     public J2Mesh? Mesh(uint hash) => byHash.TryGetValue(hash, out var m) ? m : byHash[hash] = (own.Read(hash) ?? shared.Read(hash)) is { } b ? J2Mesh.Parse(b) : null;
     readonly Dictionary<uint, J2Mesh?> byHash = new();
 

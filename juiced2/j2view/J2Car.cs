@@ -13,8 +13,7 @@ namespace J2View;
 sealed class J2Car : ICar
 {
     const float Cm = 0.01f;
-    // a wheel mesh of the game that carries its tyre (toyo_tyre): donor for the rims, whose tyre the game builds at run time
-    const uint TyreDonor = 0x2E3868AA; const string TyreMaterial = "toyo_tyre";
+    const string TyreMaterial = "toyo_tyre";
 
     static readonly (string slot, string label)[] Slots =
     {
@@ -24,6 +23,7 @@ sealed class J2Car : ICar
     static readonly string[] Sides = { "", "_L", "_R", "_FL", "_FR", "_RL", "_RR" };
 
     readonly GameData game; readonly CarDef def; readonly CarFiles files;
+    readonly (TyreSize? front, TyreSize? rear) tyres; readonly TyreProfile? profile;
     readonly J2Node stock; readonly J2Node? tune; readonly string prefix;
     readonly List<CarOption> options = new(); readonly List<Action<int>> setters = new();
     readonly Dictionary<string, CarPiece?> chosen = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +43,8 @@ sealed class J2Car : ICar
         stock = files.Hierarchy(def.Id + "_STOCK") ?? throw new InvalidDataException($"{def.Id}: models\\{def.Id}_STOCK.boh is missing");
         tune = files.Hierarchy(def.Id + "_TUNE");
         prefix = def.Id + "_";
+        tyres = game.Tyres(def.Id); profile = files.Profile;
+        if (tyres.front == null || profile == null) notes.Add("no tyre size in physics\\" + def.Id + ".txt: rims as modelled, no tyres");
 
         var palette = def.Colours.Count > 0 ? def.Colours : game.Palette;
         if (palette.Count > 0)
@@ -143,11 +145,17 @@ sealed class J2Car : ICar
         {
             string? name = wheel?.Mesh ?? def.Standard.GetValueOrDefault(key[6] == 'F' ? "FWHEELS" : "RWHEELS");
             if (name == null || files.Mesh(name) is not { } rim) return;
+            var size = key[6] == 'F' ? tyres.front : tyres.rear;
+            if (size is { } z && profile != null)
+            {
+                // all rims are modelled at one size: the game scales them to the car's, and the wheel stands on the ground
+                var k = profile.RimScale(z); rim = Scaled(rim, new(k.X, k.Y, k.Y)); world.M42 = z.OuterRadius;
+            }
             // rims are modelled for the car's left side (-X outwards): turned half round on the right
             var place = key[7] == 'R' ? Matrix4x4.CreateRotationY(MathF.PI) * world : world;
             Part(wheels, key + "_" + name, key, rim, place, false);
-            if (rim.Subs.Any(x => x.Material.Contains("tyre", StringComparison.OrdinalIgnoreCase))) return;
-            if (Tyre(rim, world.M42) is { } t) Part(wheels, key + "_TYRE", key + "_TYRE", t, place, false);
+            if (size is { } s && profile != null && !rim.Subs.Any(x => x.Material.Contains("tyre", StringComparison.OrdinalIgnoreCase)))
+                Part(wheels, $"{key}_TYRE_{s.ToString().Replace('/', '-')}", key + "_TYRE", new J2Mesh { Subs = new[] { profile.Build(s, TyreMaterial) } }, place, false);
         }
         Walk(stock, Matrix4x4.Identity, false);
         if (tune != null)
@@ -166,18 +174,30 @@ sealed class J2Car : ICar
         return scene = s;
     }
 
-    /// <summary>The donor tyre fitted to a rim: bead on the rim's radius, tread at the hub's height above the ground, as wide as the rim.</summary>
-    J2Mesh? Tyre(J2Mesh rim, float hubHeight)
+    static J2Mesh Scaled(J2Mesh m, Vector3 k) => new()
     {
-        var sub = files.Mesh(TyreDonor)?.Subs.FirstOrDefault(x => x.Material.Equals(TyreMaterial, StringComparison.OrdinalIgnoreCase));
-        if (sub == null) return null;
-        static float R(Vector3 p) => MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
-        var pts = rim.Subs.SelectMany(x => x.Positions).ToList();
-        float rimR = pts.Max(R), rimW = pts.Max(p => MathF.Abs(p.X)), r0 = sub.Positions.Min(R), r1 = sub.Positions.Max(R), w = sub.Positions.Max(p => MathF.Abs(p.X));
-        if (hubHeight <= rimR * 1.02f || r1 <= r0) hubHeight = rimR * 1.15f;
-        float bead = rimR * 0.985f, kx = rimW / w;
-        var pos = sub.Positions.Select(p => { float r = R(p), q = r < 1e-3f ? 1 : (bead + (r - r0) / (r1 - r0) * (hubHeight - bead)) / r; return new Vector3(p.X * kx, p.Y * q, p.Z * q); }).ToArray();
-        return new J2Mesh { Subs = new[] { new J2SubMesh { Material = sub.Material, Positions = pos, Normals = sub.Normals, Uv0 = sub.Uv0, Indices = sub.Indices } } };
+        Subs = m.Subs.Select(x => new J2SubMesh { Material = x.Material, Positions = Array.ConvertAll(x.Positions, p => p * k), Normals = Array.ConvertAll(x.Normals, n => n / k), Uv0 = x.Uv0, Uv1 = x.Uv1, Indices = x.Indices }).ToArray(),
+    };
+
+    /// <summary>Tread and lettering exist only as a normal map (TOYO2_SKIN_NM_NEW): turned into a rubber sheet, grooves dark on the tread
+    /// and edges light on the side walls, so every export has them too.</summary>
+    SceneTexture? TyreSheet(string? bump)
+    {
+        if (bump == null) return null;
+        if (textures.TryGetValue(bump + "|rubber", out var done)) return done;
+        SceneTexture? t = null;
+        if (files.Texture(bump) is { } src)
+        {
+            var n = src.Decode(); var px = new byte[n.Length];
+            for (int i = 0; i < n.Length; i += 4)
+            {
+                float x = n[i] / 127.5f - 1, y = n[i + 1] / 127.5f - 1, slope = MathF.Min(MathF.Sqrt(x * x + y * y), 1), u = (i / 4 % src.Width + 0.5f) / src.Width;
+                float c = u is > 0.17f and < 0.81f ? 50 * (1 - 0.75f * slope) : 44 + 70 * slope;
+                px[i] = px[i + 1] = px[i + 2] = (byte)c; px[i + 3] = 255;
+            }
+            t = new SceneTexture { Name = "toyo_tyre_rubber", Width = src.Width, Height = src.Height, Rgba = px };
+        }
+        return textures[bump + "|rubber"] = t;
     }
 
     SceneMesh Convert(J2SubMesh m, string name, Matrix4x4 world)
@@ -238,7 +258,10 @@ sealed class J2Car : ICar
         else if (fx == "xray")
             m = new() { Name = name, BaseColor = V(new(0.45f, 0.65f, 0.85f)), Roughness = 0.4f, Note = note };
         else if (fx == "tyre")
-            m = new() { Name = name, BaseColor = V(new(0.035f)), Roughness = 0.85f, Note = note };
+            {
+            var t = TyreSheet(p?.Get("bumpTexture"));
+            m = new() { Name = name, Texture = t, BaseColor = V(t == null ? new(0.18f) : Vector3.One), Roughness = 0.8f, Note = note + ", tread from " + (p?.Get("bumpTexture") ?? "-") };
+        }
         else
         {
             bool flat = opacity == null || opacity.Equals("no_alpha", StringComparison.OrdinalIgnoreCase), clear = opacity != null && opacity.Equals("alpha", StringComparison.OrdinalIgnoreCase);

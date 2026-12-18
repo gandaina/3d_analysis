@@ -43,3 +43,12 @@ data @0x84 and the data, u32 child count, children.
 - Paint is set at run time (the colours in the `car` materials are placeholders): palette in `CarDef_None.txt`.
 - `BACKFACED_POLY` repeats a panel from the inside; `NO_BUMPERS`, `NO_SSKIRTS`, `*_DEAD` show when a piece is broken or
   missing; `LIGHTSON`, `BRKLIGHT` are the lit lamps. All are hidden at the start.
+
+## Wheels and tyres
+- All rims are modelled for one section: bead radius 25.66 cm, whatever their real size.
+- `TYRE_PROFILE` (hash 0x09B1C70B in `cars\shared`): name (16 bytes), 16 zero bytes, 4x4 matrix, u32 3, u32 knots (13), then per knot
+  point, handle in, handle out (3 floats each): cubic Bezier section, x across (outer bead at -X), y radius, cm.
+- `physics\X.txt` (compiled script): one `[BeginWheel]` block per axle, with `Location FRONT|REAR` and `TyreCode 225/45R17`.
+- The game (exe 0x46E1E6) scales the rim by inches / (bead x 0.7874) in radius and mm / (half width x 20) across, and gives the shader
+  `g_fTyreExtra` = (mm x aspect x 0.1 - modelled side wall) / radius scale: only the side wall is stretched.
+- Material `toyo_tyre`: black, normal map `TOYO2_SKIN_NM_NEW` (u across the section, v twice round the wheel).
