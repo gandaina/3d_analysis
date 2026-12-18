@@ -1,0 +1,17 @@
+bin/
+obj/
+target/
+.vs/
+*.user
+# output of the checks, exports, anything from the games
+/_check/
+# Microsoft library, not needed any more (shared/XMemLzx.cs)
+xcompress64.dll
+# old programs replaced by the common base (kept on the author's disk only)
+_old/
+/tdu2/tdu2view_old/
+/pgr/tools/pgr4view/
+/gt/src/GTViewer/
+/blur/BlurViewer/BlurViewer.csproj
+/ferrari_x360/src/FerrariStudio/FerrariStudio.csproj
+/ferrari_ps3/src/PS3FerrariStudio/PS3FerrariStudio.csproj

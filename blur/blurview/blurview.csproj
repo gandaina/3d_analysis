@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BLUR viewer on the 3d_analysis common base: Program.cs (BLUR console tools, then the common entry point) + the
+       adapter (BlurGame / BlurCar) over the blurdec decoder library. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- the name blurdec's InternalsVisibleTo grants access to (its decoder classes are internal) -->
+    <AssemblyName>blurview</AssemblyName>
+    <RootNamespace>BlurView</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\blurdec\blurdec.csproj" />
+    <ProjectReference Include="..\..\common\common.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ferrari: The Race Experience (PS3) decoder library: the decoder files of the copied PS3FerrariStudio project
+       (..\src\PS3FerrariStudio: Ps3Car, Formats\*, Shared\Model/Dxt/Xds/Xenos), without its old window, renderer and
+       exporters (those are in ..\src\PS3FerrariStudio\_old\, compiled only by the untouched reference project
+       PS3FerrariStudio.csproj). CDFILES.DAT + ARCHIVE0.AR index, ARC3 banks (deflate), vertex/index buffers, models,
+       wheel attachments, materials, GCM DXT textures.
+       UseWindowsForms only for System.Drawing (GDI+ PNG read/write of the texture cache); no form or control code. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ferrarips3dec</AssemblyName>
+    <RootNamespace>Ps3FerrariStudio</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\PS3FerrariStudio\*.cs;..\src\PS3FerrariStudio\Formats\*.cs;..\src\PS3FerrariStudio\Shared\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the viewer uses the decoder classes, which are internal -->
+    <InternalsVisibleTo Include="ferrarips3view" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,22 @@
+[package]
+name = "fm1rs"
+version = "0.1.0"
+edition = "2021"
+description = "Forza Motorsport 1 (Xbox) archive tools - Rust port of fm1.exe"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "fm1rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fm1rs"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+sha2 = "0.10"
+png = "0.17"
+
+[profile.release]
+opt-level = 3

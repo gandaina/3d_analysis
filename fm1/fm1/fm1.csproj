@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FM1 (original Xbox) decoder + research CLI: CAB/CA2 archives, car.carbin / tire.carbin models, XPR textures,
+       census, xbe string tables, OBJ extraction. Used by fm1view (the viewer on the 3d_analysis common base).
+       Windows target only because fm1obj / fm1xpr save PNG through System.Drawing (as the old csc tools did). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>fm1</AssemblyName>
+    <RootNamespace>Fm1</RootNamespace>
+    <StartupObject>Fm1Cli</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the viewer (fm1\fm1view) uses the decoder classes, which are internal -->
+    <InternalsVisibleTo Include="fm1view" />
+  </ItemGroup>
+</Project>

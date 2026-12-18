@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Gran Turismo 5 / 6 viewer on the 3d_analysis common base: Program.cs + the adapter (GtGame / GtCar / GtModel) over
+       the GTFormats decoder. GTFormats' own writer copies (src\GTFormats\Fbx) are not used: exports are common's. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>gtview</AssemblyName>
+    <RootNamespace>GtView</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <ApplicationIcon>granstudio.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\GTFormats\GTFormats.csproj" />
+    <ProjectReference Include="..\..\common\common.csproj" />
+  </ItemGroup>
+</Project>

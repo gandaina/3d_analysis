@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="pgr4view" />
+    <!-- the viewer on the 3d_analysis common base (pgr\pgrview) reads the decoder classes, which are internal -->
+    <InternalsVisibleTo Include="pgrview" />
+    <!-- 3d_analysis: the CLI's FBX / glTF / TGA writers are the common ones (source linked, read only, namespace
+         Analysis3D.Writers); the old copies in ..\shared are no longer compiled -->
+    <Compile Include="..\..\..\common\Export\Writers\*.cs" Link="Writers\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

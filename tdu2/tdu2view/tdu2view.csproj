@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TDU2 (Xbox 360) viewer on the 3d_analysis common base: Program.cs + the adapter (Tdu2Game / Tdu2Car) over the tdu2 decoder.
+       The old viewer (own window, renderer, exporters) is kept in ..\tdu2view_old as the reference, not built. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- the name tdu2's InternalsVisibleTo grants access to (its decoder classes are internal) -->
+    <AssemblyName>tdu2view</AssemblyName>
+    <RootNamespace>Tdu2View</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the decoder -->
+    <ProjectReference Include="..\tdu2\tdu2.csproj" />
+    <ProjectReference Include="..\..\common\common.csproj" />
+  </ItemGroup>
+</Project>

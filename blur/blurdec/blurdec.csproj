@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BLUR (Xbox 360) decoder library: the decoder files of the copied BlurViewer project (..\BlurViewer\*.cs, top
+       folder only), without its old window, renderer and exporters (those are in ..\BlurViewer\_old\, compiled only by
+       the untouched reference project BlurViewer.csproj). PAK2 index/extract (shared\XMemLzx.cs), .model geometry,
+       textures, preview materials by role, inspector/lab console tools.
+       UseWindowsForms only for System.Drawing (GDI+ PNG read/write of the texture cache); no form or control code. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>blurdec</AssemblyName>
+    <RootNamespace>BlurViewer</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\BlurViewer\*.cs" />
+    <Compile Include="..\..\shared\XMemLzx.cs" Link="XMemLzx.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the viewer uses the decoder classes, which are internal -->
+    <InternalsVisibleTo Include="blurview" />
+  </ItemGroup>
+</Project>
