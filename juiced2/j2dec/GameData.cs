@@ -128,7 +128,7 @@ public sealed class CarFiles : IDisposable
     public J2Mesh? Mesh(string n)
     {
         if (meshes.TryGetValue(n, out var m)) return m;
-        if (Read(@"mesh\" + n + ".d9m") is { } b) m = J2Mesh.Parse(b); else Missing.Add("mesh " + n);
+        if (Read(@"mesh\" + n + ".d9m") is { } b) Sides.Separate(m = J2Mesh.Parse(b)); else Missing.Add("mesh " + n);
         return meshes[n] = m;
     }
 
