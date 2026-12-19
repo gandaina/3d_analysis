@@ -3,7 +3,8 @@
 `j2dec` = decoder library, `j2view` = adapter (`J2Game.cs`, `J2Car.cs`). Data folder: the installed game.
 
 - Pickers: paint (the car's colours or the 31 of the game), wide body kit, front/rear bumper, skirts, bonnet, roof, boot,
-  spoiler, lights, mirrors, wheels (163 + stock), wheel colour (22 + as made), lamps (off / lit).
+  spoiler, lights, mirrors, wheels (163 + stock), wheel colour (22 + as made), seats (15 + stock), steering wheel (12 + stock),
+  lamps (off / lit).
 - Axes: X negated, winding reversed, cm to m. Proof: the NISSAN badge and "350Z" read correctly from behind.
 - **Tyres** are built as the game does, from its own data (FORMAT.md, "Wheels and tyres"): section from the spline TYRE_PROFILE, size
   per axle from `physics\X.txt`, rim scaled to its real diameter and width.
@@ -21,6 +22,9 @@
 - 2026-12-19: separate pieces. Seats, steering wheel, needles, doors and mirrors are nodes of the game; each wheel is a group (rim +
   tyre); the rear bench is cut out of the cabin mesh (pieces in the seat material behind the front seat). Head rests in another
   material and the two-seaters' trims stay with the cabin.
+- 2026-12-19: `cars\shared.jfs` in the car list, groups "Shared: wheels / seats / steering wheels / brakes" (`J2Piece.cs`, 246 entries): the
+  catalogue and what the game ships without listing it, named after its material. Wheels take a tyre size. Left out: blurred rims,
+  scraps under 100 triangles.
 
 Open points: occlusion files are not read; vinyls and neon are not applied; pieces the game lists but does not ship are in the
 `--shot` report; normal maps are shown in the Textures tab but not used in the 3D view.

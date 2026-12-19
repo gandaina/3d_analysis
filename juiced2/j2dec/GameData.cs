@@ -8,6 +8,9 @@ public sealed record CarPiece(string Slot, string Piece, string Maker, string? E
 public sealed record WideKit(string Name, List<CarPiece> Pieces);
 public sealed record CatalogueItem(string Mesh, string Maker, string Model);
 
+/// <summary>A model of cars\shared.jfs: kind, name, maker and model from the catalogue (Listed), its meshes (a seat has a left and a right one).</summary>
+public sealed record SharedPiece(string Kind, string Name, string Maker, string Model, bool Listed, (string name, uint hash)[] Meshes);
+
 /// <summary>cardefs\CarDef_X.txt.</summary>
 public sealed class CarDef
 {
@@ -52,6 +55,9 @@ public sealed class GameData : IDisposable
     public JfsArchive Shared { get; }
     public IReadOnlyList<CarDef> Cars { get; }
     public IReadOnlyList<CatalogueItem> Wheels { get; }
+    /// <summary>Bought seats: meshes X_FL and X_FR.</summary>
+    public IReadOnlyList<CatalogueItem> Seats { get; }
+    public IReadOnlyList<CatalogueItem> SteeringWheels { get; }
     /// <summary>The 31 factory colours (CarDef_None.txt).</summary>
     public IReadOnlyList<(string kind, Vector3 rgb)> Palette { get; }
     public IReadOnlyList<Vector3> WheelColours { get; }
@@ -78,7 +84,7 @@ public sealed class GameData : IDisposable
             cars.Add(d);
         }
         Cars = cars; Skipped = skipped;
-        Wheels = ReadWheels();
+        Wheels = ReadCatalogue("WHEEL", ""); Seats = ReadCatalogue("SEAT", "_FL"); SteeringWheels = ReadCatalogue("STWHEEL", "");
     }
 
     /// <summary>physics\X.txt: the tyre sizes of the front and rear wheels.</summary>
@@ -94,14 +100,52 @@ public sealed class GameData : IDisposable
 
     public string Archive(string car) => Path.Combine(Root, "cars", car.ToLowerInvariant());
 
-    /// <summary>The aftermarket list: the compiled script with "WHEEL mesh maker model" lines (found by content: hash 0D62E011).</summary>
-    List<CatalogueItem> ReadWheels()
+    /// <summary>The aftermarket list: the compiled script with "WHEEL | SEAT | STWHEEL mesh maker model" lines (found by content: hash 0D62E011).</summary>
+    List<CatalogueItem> ReadCatalogue(string kind, string suffix)
     {
         var r = new List<CatalogueItem>();
         if (Scripts.Read(0x0D62E011) is not { } b) return r;
         foreach (var l in J2Script.Parse(b))
-            if (l.Length >= 4 && l[0] is "WHEEL" && l[1] is string m && Shared.Contains(@"mesh\" + m + ".d9m"))
+            if (l.Length >= 4 && l[0] is string k && k == kind && l[1] is string m && Shared.Contains(@"mesh\" + m + suffix + ".d9m"))
                 r.Add(new(m, Convert.ToString(l[2], CultureInfo.InvariantCulture)!, Convert.ToString(l[3], CultureInfo.InvariantCulture)!));
+        return r;
+    }
+
+    IReadOnlyList<SharedPiece>? pieces;
+    /// <summary>Everything in cars\shared.jfs that can be looked at on its own: the catalogue, then the models the game ships without
+    /// listing them, named after their material. Left out: the blurred copies of the rims and scraps under 100 triangles.</summary>
+    public IReadOnlyList<SharedPiece> Pieces => pieces ??= ReadPieces();
+
+    List<SharedPiece> ReadPieces()
+    {
+        var r = new List<SharedPiece>(); var known = new HashSet<uint>(); var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string kind, string name, string maker, string model, params string[] meshes)
+        {
+            var list = meshes.Where(m => Shared.Contains(@"mesh\" + m + ".d9m")).Select(m => (m, JfsName.Hash(@"mesh\" + m + ".d9m"))).ToArray();
+            foreach (var (_, h) in list) known.Add(h);
+            if (list.Length > 0 && names.Add(name)) r.Add(new(kind, name, maker, model, maker.Length > 0, list));
+        }
+        foreach (var s in Seats) Add("Seats", s.Mesh, s.Maker, s.Model, s.Mesh + "_FL", s.Mesh + "_FR");
+        foreach (var s in SteeringWheels) Add("Steering wheels", s.Mesh, s.Maker, s.Model, s.Mesh);
+        foreach (var w in Wheels) Add("Wheels", w.Mesh, w.Maker, w.Model, w.Mesh);
+        foreach (var h in Shared.Entries.Keys.OrderBy(h => h))
+        {
+            if (known.Contains(h) || Shared.Read(h) is not { Length: > 64 } b || BitConverter.ToUInt32(b) > 0xFFFFFF) continue;
+            J2Mesh m;
+            try { m = J2Mesh.Parse(b); } catch (Exception e) when (e is InvalidDataException or ArgumentException or IndexOutOfRangeException) { continue; }
+            int all = m.Subs.Sum(s => s.Indices.Length / 3), blur = m.Subs.Where(s => s.Material.EndsWith("_BLUR", StringComparison.OrdinalIgnoreCase)).Sum(s => s.Indices.Length / 3);
+            if (all < 100 || blur > 0 && all < 1000 || m.Subs[0].Material.Contains("_BLUR", StringComparison.OrdinalIgnoreCase)) continue;
+            bool complete = m.Subs.Any(s => s.Material.Contains("tyre", StringComparison.OrdinalIgnoreCase));
+            string name = (complete ? m.Subs.FirstOrDefault(s => s.Material.StartsWith("OZ_", StringComparison.OrdinalIgnoreCase)) : null)?.Material ?? m.Subs[0].Material;
+            if (Shared.Contains(@"mesh\" + name + "_FL.d9m"))
+            {
+                if (!known.Contains(JfsName.Hash(@"mesh\" + name + "_FL.d9m"))) Add("Seats", name, "", "", name + "_FL", name + "_FR");
+                if (known.Contains(h)) continue;
+            }
+            string kind = complete || name.StartsWith("WHEEL_", StringComparison.OrdinalIgnoreCase) ? "Wheels" : name.Contains("SEAT", StringComparison.OrdinalIgnoreCase) ? "Seats" : "Brakes";
+            string n = name; for (int i = 2; !names.Add(n); i++) n = name + "_" + i;
+            r.Add(new(kind, n, "", "", false, new[] { (n, h) }));
+        }
         return r;
     }
 
@@ -117,12 +161,19 @@ public sealed class CarFiles : IDisposable
     public readonly SortedSet<string> Missing = new(StringComparer.OrdinalIgnoreCase);
 
     public CarFiles(GameData g, string car) { shared = g.Shared; own = new JfsArchive(g.Archive(car)); }
+    /// <summary>The shared archive alone.</summary>
+    public CarFiles(GameData g) { shared = own = g.Shared; }
 
     byte[]? Read(string p) => own.Read(p) ?? shared.Read(p);
     public bool HasMesh(string n) => own.Contains(@"mesh\" + n + ".d9m") || shared.Contains(@"mesh\" + n + ".d9m");
     public J2Node? Hierarchy(string n) => Read(@"models\" + n + ".boh") is { } b ? J2Node.Parse(b) : null;
     public TyreProfile? Profile => (own.Read(TyreProfile.Hash) ?? shared.Read(TyreProfile.Hash)) is { } b ? TyreProfile.Parse(b) : null;
-    public J2Mesh? Mesh(uint hash) => byHash.TryGetValue(hash, out var m) ? m : byHash[hash] = (own.Read(hash) ?? shared.Read(hash)) is { } b ? J2Mesh.Parse(b) : null;
+    public J2Mesh? Mesh(uint hash)
+    {
+        if (byHash.TryGetValue(hash, out var m)) return m;
+        if ((own.Read(hash) ?? shared.Read(hash)) is { } b) Sides.Separate(m = J2Mesh.Parse(b));
+        return byHash[hash] = m;
+    }
     readonly Dictionary<uint, J2Mesh?> byHash = new();
 
     public J2Mesh? Mesh(string n)
@@ -145,5 +196,5 @@ public sealed class CarFiles : IDisposable
         Missing.Add("texture " + n); return null;
     }
 
-    public void Dispose() => own.Dispose();
+    public void Dispose() { if (own != shared) own.Dispose(); }
 }

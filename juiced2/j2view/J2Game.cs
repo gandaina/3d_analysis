@@ -36,13 +36,28 @@ sealed class J2Game : IGame
 
     public IReadOnlyList<CarEntry> ListCars(string dataFolder) =>
         Data(dataFolder).Cars.Select(c => new CarEntry(c.Id, $"{Pretty(c.Maker)} {c.Id}".Trim(), Pretty(c.Country), $"{c.Drive} {c.Maker}"))
-            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Concat(Data(dataFolder).Pieces.Select(p => new CarEntry(SharedId + p.Name, Label(p), "Shared: " + p.Kind.ToLowerInvariant(), $"{p.Name} {p.Kind} shared")).OrderBy(c => c.Group).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+    const string SharedId = "shared:";
+
+    /// <summary>Maker and model; the seats of the game have no model name: what the mesh name says instead.</summary>
+    internal static string Label(CatalogueItem i) => Pretty($"{i.Maker} {(i.Model.Length > 0 ? i.Mesh.StartsWith("STWHEEL_" + i.Maker + "_", StringComparison.OrdinalIgnoreCase) ? i.Mesh[(9 + i.Maker.Length)..] : i.Model : Seat(i.Mesh))}");
+    static string Label(SharedPiece p) => p.Listed ? Label(new CatalogueItem(p.Name, p.Maker, p.Model)) : Pretty(p.Name.StartsWith("BUCKET_SEAT") ? Seat(p.Name) : p.Name.StartsWith("WHEEL_") ? p.Name[6..] : p.Name == "HARNESS" ? "seat harness" : p.Name) + " (not in the catalogue)";
+    static string Seat(string mesh) => mesh.Length > 12 ? "bucket " + mesh[12..].ToLowerInvariant() : "bucket";
+    internal static List<OptionValue> RimColours(GameData g)
+    {
+        static int B(float f) => (int)MathF.Round(Math.Clamp(f, 0, 1) * 255);
+        return g.WheelColours.Select((c, i) => new OptionValue($"{i + 1}. ({B(c.X)}, {B(c.Y)}, {B(c.Z)})", System.Drawing.Color.FromArgb(B(c.X), B(c.Y), B(c.Z)))).Prepend(new("as made")).ToList();
+    }
 
     internal static string Pretty(string s) => s.Replace('_', ' ').Trim();
 
     public ICar OpenCar(string dataFolder, CarEntry entry)
     {
         var g = Data(dataFolder);
+        if (entry.Id.StartsWith(SharedId)) return new J2Piece(g, g.Pieces.First(p => p.Name == entry.Id[SharedId.Length..]));
         return new J2Car(g, g.Cars.First(c => c.Id == entry.Id));
     }
 

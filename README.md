@@ -7,7 +7,7 @@ car, look at it in 3D with its textures, paints, rims and body kits, and export 
 
 | Game | Platform | Viewer | What it opens |
 |---|---|---|---|
-| Juiced 2: Hot Import Nights | PC | `j2view` | 91 cars, every body kit piece, 163 wheels, game paints |
+| Juiced 2: Hot Import Nights | PC | `j2view` | 91 cars, every body kit piece, 163 wheels, 15 seats, 12 steering wheels, game paints; the shared pieces also on their own |
 | Test Drive Unlimited | Xbox 360 | `tdu2view` | 99 cars and bikes, interiors, rims; reads a Games on Demand package as it is |
 | Test Drive Unlimited 2 | Xbox 360 | `tdu2view` | 111 cars, interiors, rims, paints, 25,984 game textures |
 | Project Gotham Racing 3 / 4 | Xbox 360 | `pgrview` | 203 cars |

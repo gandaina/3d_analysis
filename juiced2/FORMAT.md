@@ -35,7 +35,7 @@ data @0x84 and the data, u32 child count, children.
 
 ## Compiled scripts
 02020202, u32 offset of the types, u32 offset of the values, string pool; one type character per value (s, f, i, newline),
-4-byte values; strings are file offsets. Every `CarDef` and the catalogue (hash 0x0D62E011: 163 wheels) are in this form.
+4-byte values; strings are file offsets. Every `CarDef` and the catalogue (hash 0x0D62E011: 163 WHEEL, 15 SEAT, 12 STWHEEL lines) are in this form.
 
 ## How a car is put together
 - STANDARD lines give the stock piece of each slot; CUSTOM, WIDEKIT and WIDECOMP lines the others. A custom piece takes the
@@ -52,3 +52,8 @@ data @0x84 and the data, u32 child count, children.
 - The game (exe 0x46E1E6) scales the rim by inches / (bead x 0.7874) in radius and mm / (half width x 20) across, and gives the shader
   `g_fTyreExtra` = (mm x aspect x 0.1 - modelled side wall) / radius scale: only the side wall is stretched.
 - Material `toyo_tyre`: black, normal map `TOYO2_SKIN_NM_NEW` (u across the section, v twice round the wheel).
+
+## Bought seats and steering wheels
+- `STWHEEL X`: mesh `X` takes the place of the one on the car's STWHEEL node.
+- `SEAT X`: meshes `X_FL` and `X_FR`, modelled in the space of one car. The game (exe 0x4760AC) moves the left one by the DRIVER_SEAT node
+  (its x taken negative) plus (34, -35, 0) cm, the right one by the same with x negated.
