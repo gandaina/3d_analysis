@@ -70,7 +70,7 @@ panel and the tabs, status bar at the bottom.
 | Frame selected (the part / mesh selected in the tree) | S |
 
 ### Toolbar (always visible, same actions, states in sync with the menu)
-`Open folder | OBJ  FBX  glb  All cars | Wire  Tex  Alpha  Refl  Smooth  AA | Frame`
+`Open folder | OBJ  FBX  glb  Parts  All cars | Wire  Tex  Alpha  Refl  Smooth  AA | Frame`
 
 ### Left panel, top to bottom
 1. group / set combo ("All groups" + the game's groups; hidden when the game has one group)

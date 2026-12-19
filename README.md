@@ -18,6 +18,8 @@ car, look at it in 3D with its textures, paints, rims and body kits, and export 
 | Forza Motorsport | Xbox | `fm1view` | 234 cars, 269 wheels |
 | Enthusia Professional Racing | PS2 | `enthview` | race and showroom models |
 
+**New here? [User guide](docs/GUIDE.md) and [every program, one by one](docs/GAMES.md)** - **Italiano: [guida all'uso](docs/GUIDA.md) e [tutti i programmi](docs/GIOCHI.md)**
+
 **No game files are included.** You need your own copy of the game. The viewers only read it.
 
 ## Download
@@ -68,7 +70,7 @@ The 3D view is a neutral studio look, not a copy of any game's shaders.
 [STANDARD.md](STANDARD.md) describes the window, the exports and the commands in full;
 [PORTING.md](PORTING.md) explains how to add a game (two small classes over a decoder).
 Format notes: [Juiced 2](juiced2/FORMAT.md), [TDU 1](tdu2/FORMAT_TDU1.md), [TDU 2](tdu2/FORMATO_TDU2.md),
-[PGR](pgr/docs), [GT](gt/docs), [Blur](blur/docs), [FM1](fm1/forza_fm1_cab_reverse_engineering.md), [Enthusia](enthusia/NOTES.md).
+[PGR](pgr/docs), [GT](gt/docs), [Blur](blur/docs), [Ferrari X360](ferrari_x360/NOTES_PORT.md), [Ferrari PS3](ferrari_ps3/NOTES_PORT.md), [FM1](fm1/forza_fm1_cab_reverse_engineering.md), [Enthusia](enthusia/NOTES.md).
 Some older notes are in Italian.
 
 ## Credits and licence

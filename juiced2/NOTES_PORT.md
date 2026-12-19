@@ -1,6 +1,6 @@
 # Juiced 2 viewer - notes (2026-12-18)
 
-`j2dec` = decoder library, `j2view` = adapter (`J2Game.cs`, `J2Car.cs`). Data folder: the installed game.
+`j2dec` = decoder library, `j2view` = adapter (`J2Game.cs`, `J2Car.cs`, `J2Look.cs` materials, `J2Piece.cs` shared pieces). Data folder: the installed game.
 
 - Pickers: paint (the car's colours or the 31 of the game), wide body kit, front/rear bumper, skirts, bonnet, roof, boot,
   spoiler, lights, mirrors, wheels (163 + stock), wheel colour (22 + as made), seats (15 + stock), steering wheel (12 + stock),
@@ -12,7 +12,7 @@
   at the tyre's radius, so every wheel stands on the ground; the tread and lettering, a normal map in the game, are drawn into a
   rubber texture. BLANK, the game's empty car, has no wheels in the archives.
 - One LOD: the game has no others in these archives.
-- Checks: `--ui-check` 0 FAIL; `--export-all` 91 of 91 cars, OBJ + FBX + glb read back, 0 problems.
+- Checks: `--ui-check` 0 FAIL; `--export-all`, whole and `parts`, 337 of 337 (91 cars, 246 shared pieces), OBJ + FBX + glb read back, 0 problems.
 
 - 2026-12-19: the .ddt header is 0x2C bytes, not 0x44 (file size minus mips on all 1,623 textures): rims, exhausts and lit lamps
   (DXT3) came out corrupted and DXT1 sheets 12 pixels off.
