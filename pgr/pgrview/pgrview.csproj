@@ -16,4 +16,8 @@
     <ProjectReference Include="..\tools\pgr4\pgr4.csproj" />
     <ProjectReference Include="..\..\common\common.csproj" />
   </ItemGroup>
+  <!-- the material name tables travel with the program (PgrGame.FindNamesDir) -->
+  <ItemGroup>
+    <None Include="..\tools\names\*.txt" LinkBase="tools\names" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

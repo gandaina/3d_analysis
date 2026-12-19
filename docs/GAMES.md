@@ -54,9 +54,9 @@ tdu2view --shot "D:\TDU2" rs6_avant rs6.png --pick Rim=2 --pick Paint=33
 - **List**: 203 cars (80 from PGR 3, 123 from PGR 4).
 - **Options**: *LOD 1* = the low model cleaned (default) or as stored in the game.
 - **Detail levels**: high and low.
-- **Parts**: named (`body`, `tyre_FL`, `steering_wheel`, `interior`, needles...) through the tables in `pgr\tools\names`; a car without a table has
-  automatic names. `lamp_overlays` are the lit lamps, off at the start.
-- **Limits**: Ford GT, Joss Supercar and Ultima GTR are in both games and share one name table, so some names can be wrong.
+- **Parts**: named (`body`, `tyre_FL`, `steering_wheel`, `interior`, needles...). Materials too (`body_paint_white_1`): to rename them, edit the
+  car's text file in `tools\names` next to the program. `lamp_overlays` are the lit lamps, off at the start.
+- **Limits**: Ford GT, Joss Supercar and Ultima GTR are in both games and share one table, so some material names can be wrong.
 - **Technical notes**: [format](../pgr/docs/FORMATO_PGR4.md), [viewer](../pgr/NOTES_PORT.md).
 
 ```
