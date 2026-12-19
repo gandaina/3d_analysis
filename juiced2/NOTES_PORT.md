@@ -18,6 +18,9 @@
 - 2026-12-19: rims were shown at the one size they are modelled in (about 20 inches on every car), with a donor tyre stretched over them.
 - 2026-12-19: panels modelled twice in one mesh, paint outside and lining inside on the same triangles (RX7, Trueno, Megane bonnets, soft
   tops...), showed the lining. The reversed copy is moved 1.5 mm towards its own side (`Sides.cs`), in the window and in the exports.
+- 2026-12-19: separate pieces. Seats, steering wheel, needles, doors and mirrors are nodes of the game; each wheel is a group (rim +
+  tyre); the rear bench is cut out of the cabin mesh (pieces in the seat material behind the front seat). Head rests in another
+  material and the two-seaters' trims stay with the cabin.
 
 Open points: occlusion files are not read; vinyls and neon are not applied; pieces the game lists but does not ship are in the
 `--shot` report; normal maps are shown in the Textures tab but not used in the 3D view.

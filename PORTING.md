@@ -182,3 +182,6 @@ Adapter decisions (`enthusia\enthview\EnthusiaCar.cs`):
 - 2026-12-18 (Juiced 2, TDU1): UiCheck unticks the first part that is shown (`Visibility.IsShown`), not simply the first one: a part
   hidden by default (PGR overlays, broken lamps) gave a false FAIL. The time allowed for
   "Export every car" in UiCheck is 600 s, was 120 (FM1 with 231 cars needs about 110 on its own). All viewers rechecked: 0 FAIL.
+- 2026-12-19 (Juiced 2): parts as separate files (`Export\PartsExport.cs`): File menu, toolbar "Parts", right click in the part tree,
+  `--export-all ... parts`. Optional `ScenePart.Frame` / `SceneNode.Frame` (own axes and origin) and `SceneNode.Piece` (a group that is one
+  thing: a wheel). Without them a part keeps the car's origin, or gets the middle of its base when that is more than 10 cm away.

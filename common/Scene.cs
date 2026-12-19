@@ -90,6 +90,8 @@ public sealed class ScenePart
     string? key;
     public List<SceneMesh> Meshes { get; } = new();
     public bool HiddenByDefault { get; init; }
+    /// <summary>The part's own axes and origin in the scene (hub, hinge, column): the origin it gets when exported on its own.</summary>
+    public Matrix4x4? Frame { get; init; }
 
     public string MeshKey(SceneMesh m) => Key + ":" + m.Name;
     public int TriangleCount => Meshes.Sum(m => m.TriangleCount);
@@ -99,6 +101,9 @@ public sealed class ScenePart
 public sealed class SceneNode
 {
     public required string Name { get; init; }
+    /// <summary>True: the group is one thing (a wheel: rim + tyre) and goes into one file when the parts are exported separately.</summary>
+    public bool Piece { get; init; }
+    public Matrix4x4? Frame { get; init; }
     public List<SceneNode> Children { get; } = new();
     public List<ScenePart> Parts { get; } = new();
 

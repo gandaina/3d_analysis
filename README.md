@@ -45,6 +45,7 @@ author's folders: use yours.
 - Car list with search, LOD picker, and the game's own options: paint, rims, interior, body kits.
 - Part tree: untick a part or a material and it is neither drawn nor exported.
 - Textures tab with preview and PNG export.
+- Parts as separate files: every part, or just the one selected, centred on its own origin (wheel hub, steering column, hinge).
 - Export of one car or of all of them. Every file written is **read back and compared** with the scene (triangles,
   indices, textures), and the result is shown.
 - The same without a window, for scripts: `--shot` (picture + report), `--export-all`, `--ui-check`.

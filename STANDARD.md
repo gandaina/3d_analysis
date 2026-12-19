@@ -21,7 +21,7 @@ exports the user asks for and the settings file.
     CarSession.cs         an opened car as the shell keeps it (scene cache, LOD, options, search)
     Rendering\            Renderer (the one D3D11 engine), OrbitCamera, SceneGpu (scene -> GPU)
     Ui\                   ViewerForm (the window), ViewportControl, Theme (dark), Settings (ini)
-    Export\               SceneExport (OBJ / FBX / glb / textures), ReadBack, ExportAll, Writers\ (FbxBuilder, FbxFile, GltfBuilder, Tga)
+    Export\               SceneExport (OBJ / FBX / glb / textures), PartsExport (parts as separate files), ReadBack, ExportAll, Writers\ (FbxBuilder, FbxFile, GltfBuilder, Tga)
     Headless\             ViewerApp (entry point, --ui-check, --export-all) and Shot (--shot)
   enthusia\             PORTED (reference port)
     enth\                 the Enthusia decoder (copied from ENTHUSIA\tools\enth, unchanged)
@@ -49,6 +49,8 @@ panel and the tabs, status bar at the bottom.
 | Export FBX... | Ctrl+F |
 | Export glTF .glb... | Ctrl+B |
 | Export the current LOD only (check item, default off = all LODs) | |
+| Export parts as separate files > OBJ / FBX / glTF | |
+| Export the selected part > OBJ / FBX / glTF (also: right click in the part tree) | |
 | Export the car's textures... | |
 | Save the previewed texture... | Ctrl+S |
 | Export every car... (worker thread, progress in the status bar; the same command again = Stop) | |
@@ -100,6 +102,7 @@ The user picks a folder; the car gets `<folder>\<car>\` with:
 | `obj\` | `<car>_lod<N>.obj` + `.mtl` per LOD, PNG textures next to them |
 | `fbx\` | `<car>.fbx` (binary 7.4, metres, Y up), TGA textures next to it |
 | `gltf\` | `<car>.glb`, textures inside |
+| `parts\obj, fbx, gltf\` | one file per shown part of the LOD on screen, about its own origin; `parts.txt` gives its place in the car (position, quaternion) |
 | `textures\` | every decodable texture of the car as `<name>.png` (File > Export the car's textures) |
 
 All LODs by default; "Export the current LOD only" writes just the LOD shown. Unticked parts/meshes are left out.
@@ -157,7 +160,7 @@ toolbar button (menu in sync), runs File > Export OBJ / FBX / glb / textures and
 DrawToBitmap (the 3D view is rendered off screen into its place: a swap chain does not draw into DrawToBitmap).
 
 ```
-<viewer> --export-all <data folder> <out dir> [obj|fbx|glb|all] [car filter]
+<viewer> --export-all <data folder> <out dir> [obj|fbx|glb|all|parts] [car filter]
 ```
 As File > Export every car, for the cars matching the filter. Exit 0 only when every car is OK.
 

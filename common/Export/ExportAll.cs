@@ -19,6 +19,7 @@ public static class ExportAll
         "all" => Formats,
         "obj" or "fbx" or "glb" => [fmt.ToLowerInvariant()],
         "gltf" => ["glb"],
+        "parts" => ["parts"],   // every part in its own file, in the three formats
         _ => null,
     };
 
@@ -59,6 +60,14 @@ public static class ExportAll
                 foreach (var f in formats)
                 {
                     if (cancelled?.Invoke() == true) { cells.Add("cancelled"); continue; }
+                    if (f == "parts")
+                    {
+                        var pieces = PartsExport.All(Get(lods[0]), vis); int shown = vis.ShownTriangles(Get(lods[0]));
+                        var rs = Formats.Select(x => PartsExport.Run(job, lods[0], Path.Combine(carDir, "parts"), x, pieces)).ToList();
+                        foreach (var x in rs) { if (!x.Ok) bad.Add($"{x.Format}: {x.Check}"); if (x.Triangles != shown) bad.Add($"{x.Format}: {x.Triangles} triangles, {shown} shown"); }
+                        cells.Add(rs.All(x => x.Ok) ? $"OK {pieces.Count} pieces" : "FAIL");
+                        continue;
+                    }
                     var r = f switch
                     {
                         "obj" => SceneExport.Obj(job, Path.Combine(carDir, "obj")),

@@ -220,7 +220,7 @@ public sealed class ViewerForm : Form
             Item("Export OBJ...", Keys.Control | Keys.E, () => Export("obj")),
             Item("Export FBX...", Keys.Control | Keys.F, () => Export("fbx")),
             Item("Export glTF .glb...", Keys.Control | Keys.B, () => Export("glb")),
-            currentLodOnlyItem, new ToolStripSeparator(),
+            currentLodOnlyItem, PartsMenu("Export parts as separate files", false), PartsMenu("Export the selected part", true), new ToolStripSeparator(),
             Item("Export the car's textures...", Keys.None, () => Export("tex")),
             Item("Save the previewed texture...", Keys.Control | Keys.S, SavePreviewed), new ToolStripSeparator(),
             exportAllItem, new ToolStripSeparator(),
@@ -248,6 +248,13 @@ public sealed class ViewerForm : Form
         view.DropDownItems.Add(Item("Frame selected", Keys.None, FrameSelected, "S"));
         menu.Items.AddRange([file, view]);
         Theme.StyleItems(menu.Items);
+    }
+
+    ToolStripMenuItem PartsMenu(string text, bool selected)
+    {
+        var m = new ToolStripMenuItem(text);
+        foreach (var (f, label) in new[] { ("obj", "OBJ..."), ("fbx", "FBX..."), ("glb", "glTF .glb...") }) m.DropDownItems.Add(Item(label, Keys.None, () => ExportParts(f, selected)));
+        return m;
     }
 
     void R(Action<Renderer> a) { if (viewport.Renderer != null) a(viewport.Renderer); viewport.Invalidate(); }
@@ -293,11 +300,26 @@ public sealed class ViewerForm : Form
         toolbar.Items.AddRange([
             Button("Open folder", "Open game folder (Ctrl+Shift+O)", PickDataFolder), new ToolStripSeparator(),
             Button("OBJ", "Export OBJ (Ctrl+E)", () => Export("obj")), Button("FBX", "Export FBX (Ctrl+F)", () => Export("fbx")),
-            Button("glb", "Export glTF .glb (Ctrl+B)", () => Export("glb")), exportAllButton, new ToolStripSeparator(),
+            Button("glb", "Export glTF .glb (Ctrl+B)", () => Export("glb")), PartsButton(), exportAllButton, new ToolStripSeparator(),
             Tog("wire", "Wire", "Wireframe (Ctrl+W)"), Tog("tex", "Tex", "Textures (Ctrl+T)"), Tog("alpha", "Alpha", "Texture alpha (Ctrl+Shift+A)"),
             Tog("refl", "Refl", "Reflections (Ctrl+R)"), Tog("smooth", "Smooth", "Smooth shading"), aaButton, new ToolStripSeparator(),
             Button("Frame", "Frame all (F); S frames the selected part", FrameAll)]);
         Theme.StyleItems(toolbar.Items);
+    }
+
+    ContextMenuStrip PartContextMenu()
+    {
+        var m = new ContextMenuStrip();
+        m.Items.AddRange([PartsMenu("Export this part", true), Item("Frame", Keys.None, FrameSelected)]);
+        Theme.Style(m); Theme.StyleItems(m.Items);
+        return m;
+    }
+
+    ToolStripDropDownButton PartsButton()
+    {
+        var b = new ToolStripDropDownButton("Parts") { ToolTipText = "Export every shown part, or the selected one, as a file of its own" };
+        b.DropDownItems.AddRange([PartsMenu("Every part", false), PartsMenu("Selected part", true)]);
+        return b;
     }
 
     void SetAntialiasing(int n)
@@ -345,6 +367,8 @@ public sealed class ViewerForm : Form
             session.Lod = session.Car.Lods[lodBox.SelectedIndex].Index;
             FillTree(); ShowStatus(); viewport.Invalidate();
         };
+        tree.NodeMouseClick += (_, e) => { if (e.Button == MouseButtons.Right) tree.SelectedNode = e.Node; };
+        tree.ContextMenuStrip = PartContextMenu();
         tree.AfterCheck += OnAfterCheck;
         tree.AfterSelect += (_, e) =>
         {
@@ -593,7 +617,7 @@ public sealed class ViewerForm : Form
     {
         filling = true;
         tree.BeginUpdate();
-        tree.Nodes.Clear();
+        tree.Nodes.Clear(); groupOf.Clear();
         if (session != null)
         {
             var scene = session.Current;
@@ -604,12 +628,15 @@ public sealed class ViewerForm : Form
         filling = false;
     }
 
+    readonly Dictionary<TreeNode, SceneNode> groupOf = new();
+
     void AddTreeNodes(TreeNodeCollection into, SceneNode node)
     {
         foreach (var child in node.Children)
         {
             var tn = new TreeNode($"{child.Name}  ({child.AllParts().Sum(p => p.TriangleCount)} tris)") { Tag = null };
             AddTreeNodes(tn.Nodes, child);
+            groupOf[tn] = child;
             tn.Checked = tn.Nodes.Cast<TreeNode>().Any(n => n.Checked);
             into.Add(tn);
         }
@@ -793,6 +820,40 @@ public sealed class ViewerForm : Form
         finally { UseWaitCursor = false; }
     }
 
+    /// <summary>The piece selected in the tree: a group (one file with all its parts), a part, or one material of a part.</summary>
+    Piece? SelectedPiece()
+    {
+        if (session == null || tree.SelectedNode is not { } n) return null;
+        if (groupOf.TryGetValue(n, out var g)) return PartsExport.Of(g.Name, g.Frame, g.AllParts(), visibility);
+        foreach (var p in session.Current.AllParts())
+        {
+            if (p.Key == n.Tag as string) return PartsExport.Of(p.Name, p.Frame, [p], visibility);
+            if (p.Meshes.FirstOrDefault(m => p.MeshKey(m) == n.Tag as string) is { } mesh) return PartsExport.Of($"{p.Name}_{mesh.Name}", p.Frame, [p], visibility, mesh);
+        }
+        return null;
+    }
+
+    /// <summary>Each shown part of the current LOD, or the selected one, into its own file: &lt;folder&gt;\&lt;car&gt;\parts\obj|fbx|gltf.</summary>
+    public ExportResult? ExportParts(string format, bool selected, string? folder = null)
+    {
+        if (session == null) { exportStatus.Text = "Open a car first."; return null; }
+        var s = session;
+        var one = selected ? SelectedPiece() : null;
+        if (selected && one == null) { exportStatus.Text = "Select a part in the tree first."; return null; }
+        folder ??= AskExportFolder($"Export {(one != null ? one.Name : "every part")} as {format.ToUpperInvariant()}: folder that gets the {s.Car.Name} folder");
+        if (folder == null) return null;
+        UseWaitCursor = true;
+        try
+        {
+            var job = new ExportJob { Car = s.Car, Scene = s.Scene, Visibility = visibility, Tool = game.ToolName, Lods = [s.Lod] };
+            var r = PartsExport.Run(job, s.Lod, Path.Combine(SceneExport.CarFolder(folder, s.Car), "parts"), format, one != null ? [one] : PartsExport.All(s.Current, visibility), one == null);
+            exportStatus.Text = r.ToString();
+            return r;
+        }
+        catch (Exception ex) { exportStatus.Text = $"Export parts failed: {ex.Message}"; return null; }
+        finally { UseWaitCursor = false; }
+    }
+
     void ExportEveryCar() => ExportEveryCar(null);
 
     /// <summary>Every car of the list as it is filtered (all cars when the filter leaves none), all formats, on a worker
@@ -960,6 +1021,17 @@ public sealed class ViewerForm : Form
             {
                 var res = Export(kind, exportDir);
                 Check(res != null && res.Ok, $"File > Export {kind}: {res?.ToString() ?? exportStatus.Text}");
+            }
+            foreach (var kind in ExportAll.Formats)
+            {
+                var res = ExportParts(kind, false, exportDir);
+                Check(res != null && res.Ok && res.Triangles == visibility.ShownTriangles(session!.Current), $"File > Export parts as separate files, {kind}: {res?.ToString() ?? exportStatus.Text}");
+            }
+            if (tree.Nodes.Count > 0)
+            {
+                tree.SelectedNode = tree.Nodes[^1]; Pump();
+                var res = ExportParts("glb", true, exportDir);
+                Check(res != null && res.Ok && res.Files == 1, $"File > Export the selected part ({tree.Nodes[^1].Text}): {res?.ToString() ?? exportStatus.Text}");
             }
             ExportEveryCar(Path.Combine(exportDir, "every_car"));
             var until = DateTime.Now.AddSeconds(600);

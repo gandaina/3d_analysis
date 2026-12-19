@@ -12,7 +12,7 @@ namespace Analysis3D;
 /// <item>no argument / a folder: the window (the folder = the game data folder)</item>
 /// <item>--shot &lt;data folder&gt; &lt;car search&gt; &lt;out.png&gt; [options]: off-screen render + report (see Shot)</item>
 /// <item>--ui-check &lt;data folder&gt; &lt;report.txt&gt; [car search]: the real window off screen, exercised, saved with DrawToBitmap</item>
-/// <item>--export-all &lt;data folder&gt; &lt;out dir&gt; [obj|fbx|glb|all] [car filter]: every car, read back, export_all.txt/.tsv</item>
+/// <item>--export-all &lt;data folder&gt; &lt;out dir&gt; [obj|fbx|glb|all|parts] [car filter]: every car, read back, export_all.txt/.tsv</item>
 /// </list>
 /// Exit code 0 = OK, 1 = problems, 2 = bad arguments. Headless modes never show a dialog and never save the settings.
 /// </summary>
@@ -48,7 +48,7 @@ public static class ViewerApp
             "  --shot <data folder> <car search> <out.png> [--lod N] [--pick name=value]... [--size WxH] [--yaw D] [--pitch D] [--dist F]\n" +
             "         [--wire] [--flat] [--no-tex] [--no-alpha] [--no-env] [--aa N] [--hide part,part] [--export <dir> [--format obj|fbx|glb|all]]\n" +
             "  --ui-check <data folder> <report.txt> [car search]\n" +
-            "  --export-all <data folder> <out dir> [obj|fbx|glb|all] [car filter]\n");
+            "  --export-all <data folder> <out dir> [obj|fbx|glb|all|parts] [car filter]\n");
     }
 
     internal static string? Resolve(IGame game, string picked, out string message)
@@ -65,7 +65,7 @@ public static class ViewerApp
         Directory.CreateDirectory(outDir);
         if (folder == null) { File.WriteAllText(Path.Combine(outDir, "export_all.txt"), msg); return 2; }
         var formats = ExportAll.ParseFormat(args.Length > 3 ? args[3] : "all");
-        if (formats == null) { File.WriteAllText(Path.Combine(outDir, "export_all.txt"), "unknown format " + args[3] + " (obj, fbx, glb or all)"); return 2; }
+        if (formats == null) { File.WriteAllText(Path.Combine(outDir, "export_all.txt"), "unknown format " + args[3] + " (obj, fbx, glb, all or parts)"); return 2; }
         string filter = args.Length > 4 ? args[4] : "";
         var cars = game.ListCars(folder).Where(c => CarSession.Matches(c, filter)).ToList();
         string summary = ExportAll.Run(game, folder, cars, outDir, formats, null, null);

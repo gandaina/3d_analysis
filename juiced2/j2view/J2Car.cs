@@ -117,10 +117,16 @@ sealed class J2Car : ICar
         var body = new SceneNode { Name = "body" }; var interior = new SceneNode { Name = "interior" }; var wheels = new SceneNode { Name = "wheels" };
         s.Root.Children.Add(body); s.Root.Children.Add(interior); s.Root.Children.Add(wheels);
 
+        // the node's axes in the scene (X mirrored, metres)
+        static Matrix4x4 Frame(Matrix4x4 w)
+        {
+            var m = Matrix4x4.CreateScale(-1, 1, 1); var f = m * w * m;
+            f.Translation *= Cm; return f;
+        }
         void Part(SceneNode to, string name, string key, J2Mesh mesh, Matrix4x4 world, bool hidden)
         {
             string k = key; for (int i = 2; !keys.Add(k); i++) k = key + "_" + i;
-            var part = new ScenePart { Name = k == key ? name : name + k[key.Length..], Key = k, HiddenByDefault = hidden };
+            var part = new ScenePart { Name = k == key ? name : name + k[key.Length..], Key = k, HiddenByDefault = hidden, Frame = Frame(world) };
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var sub in mesh.Subs)
             {
@@ -136,6 +142,11 @@ sealed class J2Car : ICar
             string key = Short(n.Name).ToUpperInvariant();
             inside |= key == "INTERIOR";
             if (key is "WHEEL_FL" or "WHEEL_FR" or "WHEEL_RL" or "WHEEL_RR") Wheel(key, world);
+            else if (key == "INTERIOR" && n.Mesh != null && files.Mesh(n.Mesh) is { } cabin && RearSeat(cabin, world) is { } split)
+            {
+                Part(interior, n.Mesh, key, split.rest, world, false);
+                Part(interior, prefix + "SEAT_REAR", "SEAT_REAR", split.seat, world, false);
+            }
             else if (MeshOf(n) is { } m && files.Mesh(m) is { } mesh)
                 // _DEAD = broken lamps, LIGHTSON / BRKLIGHT = glow sheets the game shows only when lit
                 Part(inside ? interior : body, m, key, mesh, world, key.Contains("_DEAD") || !lit && (key.Contains("LIGHTSON") || key.Contains("BRKLIGHT")));
@@ -153,9 +164,10 @@ sealed class J2Car : ICar
             }
             // rims are modelled for the car's left side (-X outwards): turned half round on the right
             var place = key[7] == 'R' ? Matrix4x4.CreateRotationY(MathF.PI) * world : world;
-            Part(wheels, key + "_" + name, key, rim, place, false);
+            var one = new SceneNode { Name = key, Piece = true, Frame = Frame(place) }; wheels.Children.Add(one);
+            Part(one, key + "_" + name, key, rim, place, false);
             if (size is { } s && profile != null && !rim.Subs.Any(x => x.Material.Contains("tyre", StringComparison.OrdinalIgnoreCase)))
-                Part(wheels, $"{key}_TYRE_{s.ToString().Replace('/', '-')}", key + "_TYRE", new J2Mesh { Subs = new[] { profile.Build(s, TyreMaterial) } }, place, false);
+                Part(one, $"{key}_TYRE_{s.ToString().Replace('/', '-')}", key + "_TYRE", new J2Mesh { Subs = new[] { profile.Build(s, TyreMaterial) } }, place, false);
         }
         Walk(stock, Matrix4x4.Identity, false);
         if (tune != null)
@@ -170,8 +182,64 @@ sealed class J2Car : ICar
             Tune(tune, Matrix4x4.Identity);
             if (tuning.Parts.Count > 0) s.Root.Children.Add(tuning);
         }
-        s.Root.Children.RemoveAll(c => c.Parts.Count == 0);
+        s.Root.Children.RemoveAll(c => !c.AllParts().Any());
         return scene = s;
+    }
+
+    /// <summary>The rear bench, part of the cabin mesh in the game: the pieces in the seat material that lie behind the front seat. Null
+    /// when the car has none (two-seaters keep only trims in that material).</summary>
+    (J2Mesh rest, J2Mesh seat)? RearSeat(J2Mesh cabin, Matrix4x4 world)
+    {
+        (float lo, float hi)? front = null;
+        void Find(J2Node n, Matrix4x4 parent)
+        {
+            var w = n.Local * parent;
+            if (Short(n.Name).Equals("SEAT_FL", StringComparison.OrdinalIgnoreCase) && n.Mesh != null && files.Mesh(n.Mesh) is { } m)
+            { var z = m.Subs.SelectMany(s => s.Positions).Select(p => Vector3.Transform(p, w).Z).ToList(); if (z.Count > 0) front = (z.Min(), z.Max()); }
+            foreach (var c in n.Children) Find(c, w);
+        }
+        Find(stock, Matrix4x4.Identity);
+        if (front is not { } f) return null;
+        float middle = (f.lo + f.hi) / 2; int tris = 0; Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
+        var rest = new List<J2SubMesh>(); var seat = new List<J2SubMesh>();
+        foreach (var s in cabin.Subs)
+        {
+            if (!s.Material.Contains("SEAT", StringComparison.OrdinalIgnoreCase)) { rest.Add(s); continue; }
+            var back = new List<int>(); var keep = new List<int>();
+            foreach (var piece in Connected(s))
+            {
+                var p = piece.Select(i => Vector3.Transform(s.Positions[i], world)).ToList();
+                if (p.Max(q => q.Z) >= middle) { keep.AddRange(piece); continue; }
+                back.AddRange(piece); tris += piece.Count / 3;
+                foreach (var q in p) { lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); }
+            }
+            if (keep.Count > 0) rest.Add(Cut(s, keep));
+            if (back.Count > 0) seat.Add(Cut(s, back));
+        }
+        return tris >= 200 && hi.X - lo.X >= 80 && hi.Y - lo.Y >= 40 ? (new J2Mesh { Subs = rest.ToArray() }, new J2Mesh { Subs = seat.ToArray() }) : null;
+    }
+
+    /// <summary>The index lists of the pieces of a mesh that do not touch each other.</summary>
+    static IEnumerable<List<int>> Connected(J2SubMesh s)
+    {
+        var id = new Dictionary<(int, int, int), int>(); var up = new List<int>();
+        int Root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+        var at = Array.ConvertAll(s.Positions, p =>
+        {
+            var k = ((int)MathF.Round(p.X * 20), (int)MathF.Round(p.Y * 20), (int)MathF.Round(p.Z * 20));
+            if (!id.TryGetValue(k, out int n)) { id[k] = n = up.Count; up.Add(n); }
+            return n;
+        });
+        for (int i = 0; i + 2 < s.Indices.Length; i += 3) { up[Root(at[s.Indices[i]])] = Root(at[s.Indices[i + 1]]); up[Root(at[s.Indices[i + 1]])] = Root(at[s.Indices[i + 2]]); }
+        return s.Indices.Chunk(3).GroupBy(t => Root(at[t[0]])).Select(g => g.SelectMany(t => t).ToList()).ToList();
+    }
+
+    static J2SubMesh Cut(J2SubMesh s, List<int> indices)
+    {
+        var map = new Dictionary<int, int>(); var from = new List<int>();
+        var idx = indices.Select(i => { if (!map.TryGetValue(i, out int n)) { map[i] = n = from.Count; from.Add(i); } return n; }).ToArray();
+        T[] Take<T>(T[] a) => from.Select(i => a[i]).ToArray();
+        return new J2SubMesh { Material = s.Material, Positions = Take(s.Positions), Normals = Take(s.Normals), Uv0 = Take(s.Uv0), Uv1 = s.Uv1 == null ? null : Take(s.Uv1), Indices = idx };
     }
 
     static J2Mesh Scaled(J2Mesh m, Vector3 k) => new()
